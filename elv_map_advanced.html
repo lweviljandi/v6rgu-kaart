@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>ELV Alajaamad kaart</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<style>
+body{margin:0;font-family:Arial}
+#map{height:100vh;width:100%}
+.panel{position:absolute;top:10px;left:10px;background:white;padding:12px;border-radius:8px;z-index:1000;box-shadow:0 2px 6px rgba(0,0,0,.3);width:260px}
+#search{width:100%;padding:6px}
+#suggestions{max-height:200px;overflow:auto;border:1px solid #ddd;margin-top:5px}
+.suggestion{padding:5px;cursor:pointer}
+.suggestion:hover{background:#f0f0f0}
+</style>
+</head>
+<body>
+<div class="panel">
+<b>ELV alajaamad</b><br><br>
+<input id="search" placeholder="Search substation..." />
+<div id="suggestions"></div>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script>
+var map=L.map('map').setView([57.6,26.8],9);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+maxZoom:19,
+attribution:'© OpenStreetMap'
+}).addTo(map);
+
+var markers=L.markerClusterGroup();
+var allPoints=[];
+
+function addSuggestion(item){
+var div=document.createElement('div');
+div.className='suggestion';
+div.textContent=item.name;
+div.onclick=function(){
+map.setView([item.lat,item.lon],16);
+item.marker.openPopup();
+document.getElementById('suggestions').innerHTML='';
+};
+return div;
+}
+
+Papa.parse('elv_alajaamad.csv',{
+download:true,
+worker:true,
+step:function(row){
+var d=row.data;
+var lon=parseFloat(d[0]);
+var lat=parseFloat(d[1]);
+var name=d[2]||"Alajaam";
+
+if(!isNaN(lat)&&!isNaN(lon)){
+
+var googleLink="https://www.google.com/maps?q="+lat+","+lon;
+
+var marker=L.marker([lat,lon]);
+marker.bindPopup(
+"<b>"+name+"</b><br>"+
+"Lat: "+lat+"<br>Lon: "+lon+"<br>"+
+"<a href='"+googleLink+"' target='_blank'>Open in Google Maps</a>"
+);
+
+markers.addLayer(marker);
+
+allPoints.push({name:name,lat:lat,lon:lon,marker:marker});
+}
+},
+complete:function(){
+map.addLayer(markers);
+}
+});
+
+var search=document.getElementById('search');
+var suggestions=document.getElementById('suggestions');
+
+search.addEventListener('input',function(){
+var val=this.value.toLowerCase();
+suggestions.innerHTML='';
+if(val.length<2) return;
+
+var results=allPoints.filter(p=>p.name.toLowerCase().includes(val)).slice(0,20);
+
+results.forEach(function(r){
+suggestions.appendChild(addSuggestion(r));
+});
+});
+</script>
+</body>
+</html>
